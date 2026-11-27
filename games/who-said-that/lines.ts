@@ -1,0 +1,68 @@
+import type { GameLines } from '../../shared/hosts.ts';
+
+export const lines: GameLines = {
+  hype: {
+    intro: [
+      "Welcome to WHO SAID THAT! Tonight we find out what you REALLY think of each other! Vote on your friends... then guess who wrote what!",
+      "It's WHO SAID THAT! How well do you know these people? We're about to find out!",
+    ],
+    likely: ['Who here is most likely to... {prompt}? Vote for a friend!', 'Point the finger! Who is most likely to {prompt}?'],
+    likelyReveal: ['The people have spoken! {name} is most likely to {prompt}!', "It's official! {name}... most likely to {prompt}!"],
+    likelyTie: ["It's a tie between {names}! Equally guilty!", '{names}... you are BOTH most likely to {prompt}!'],
+    write: ['Answer honestly! Or... honestly-ish! {prompt}', 'Personal question time! {prompt}'],
+    guess: ['Who said THIS?', 'Whose answer is this? Guess!', 'Who wrote it? Make your guess!'],
+    revealGot: ['It was {name}! Nice detective work!', '{name} wrote it! You know them well!'],
+    revealFooled: ['It was {name}! And they fooled {count} of you!', 'Surprise! It was {name} all along!'],
+    scores: ['{leader} knows this crowd better than anyone!', 'Look at {leader}, reading minds out here!'],
+    final: ['FINAL ROUND! DOUBLE POINTS! {prompt}', 'Last question, and it is worth DOUBLE! {prompt}'],
+    winner: ['{name} wins WHO SAID THAT! They know you ALL too well!', 'Your champion of friendship... {name}!'],
+  },
+  sarcastic: {
+    intro: [
+      "Who Said That. A game about how well you know each other. Friendships may not survive. That's not my problem.",
+      "Welcome to Who Said That. Judge your friends. Anonymously. Mostly.",
+    ],
+    likely: ['Who here is most likely to {prompt}. Be honest. Be cruel.', 'Most likely to {prompt}. We all know who. Vote anyway.'],
+    likelyReveal: ['{name}. Most likely to {prompt}. Nobody is surprised.', "{name} has been voted most likely to {prompt}. Congratulations, I guess."],
+    likelyTie: ['A tie between {names}. Equally disappointing.', '{names}. Tied. Have a long talk about it later.'],
+    write: ['{prompt} Write something. Try not to overshare.', 'Personal question. {prompt} I am legally required to ask.'],
+    guess: ['Who wrote this. Take a wild guess.', 'Whose answer is this. Think about it. Or don\'t.'],
+    revealGot: ['It was {name}. Shocking. Absolutely shocking.', '{name}. Obviously.'],
+    revealFooled: ['It was {name}. {count} of you had no idea. Do you even know your friends.', '{name} wrote it and fooled {count} people. Concerning.'],
+    scores: ['{leader} is in the lead. Professional people-watcher.', "{leader} is winning. Probably reads everyone's texts."],
+    final: ['Final round. Double points. {prompt} Try to be interesting.'],
+    winner: ['{name} wins. Knows you all a little too well. Lock your doors.', 'Congratulations {name}. Your nosiness paid off.'],
+  },
+  cartoon: {
+    intro: [
+      'BAWK! WHO SAID THAT! We vote on our friends! We guess who wrote what! Bawk bawk!',
+      "Who said that who said that WHO SAID THAT! Let's find out! BAWK!",
+    ],
+    likely: ['Ooh ooh! Who is most likely to {prompt}? Peck a friend!', 'Who would {prompt}?! Vote vote VOTE!'],
+    likelyReveal: ['BAWK! {name} is most likely to {prompt}!', 'Everybody picked {name}! Most likely to {prompt}! BAWK!'],
+    likelyTie: ['A TIE! {names}! Double trouble!', '{names}! Tied! Boing!'],
+    write: ['Question time! {prompt} Type type type!', '{prompt} Tell me tell me tell me! Bawk!'],
+    guess: ['WHO SAID THAT?! Guess guess guess!', 'Whose answer whose answer?! Bawk!'],
+    revealGot: ['It was {name}! You got it! BAWK!', '{name}! Of course! Bawk bawk!'],
+    revealFooled: ['It was {name}! Fooled {count} of you! Sneaky chicken!', 'BAWK! {name} tricked {count} people!'],
+    scores: ['{leader} is the nosiest chicken in the coop!', '{leader} is winning! Big brain! Bawk!'],
+    final: ['FINAL ROUND! DOUBLE POINTS! {prompt} BAWK!'],
+    winner: ['{name} WINS! They know everybody! Bawk bawk BAWK!'],
+  },
+  dj: {
+    intro: [
+      "This is Who Said That, on Party Fowl F.M. Tonight... we find out who really knows who.",
+      "Welcome to Who Said That. Secrets, votes, and a little gossip on the airwaves.",
+    ],
+    likely: ['Tonight\'s question... who here is most likely to {prompt}?', 'Lines are open. Who is most likely to {prompt}?'],
+    likelyReveal: ['And the listeners have spoken... {name}, most likely to {prompt}.', '{name}... most likely to {prompt}. Mmm. No surprises there.'],
+    likelyTie: ['A tie between {names}. A duet, if you will.', '{names}... sharing the spotlight tonight.'],
+    write: ['A personal one, night owls. {prompt}', '{prompt} Take your time... whisper it to me.'],
+    guess: ['Who sent in this one?', 'Anonymous caller... who could it be?'],
+    revealGot: ['That was {name} on the line. Well done.', '{name}. You knew that voice.'],
+    revealFooled: ['That was {name}... and {count} of you never saw it coming.', '{name}, smooth as ever. Fooled {count} listeners.'],
+    scores: ['{leader} is topping the charts tonight.', "Number one on the countdown... {leader}."],
+    final: ['Last call, night owls. Double points. {prompt}'],
+    winner: ["{name}... tonight's winner. They really know this crowd. Goodnight."],
+  },
+};

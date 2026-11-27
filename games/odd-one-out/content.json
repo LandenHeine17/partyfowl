@@ -1,0 +1,16 @@
+{
+  "pairs": [
+    ["Pizza", "Burger"], ["Beach", "Pool"], ["Cat", "Dog"], ["Coffee", "Tea"], ["Guitar", "Violin"],
+    ["Pirate", "Ninja"], ["Snow", "Rain"], ["Moon", "Sun"], ["Doctor", "Dentist"], ["Train", "Bus"],
+    ["Pancakes", "Waffles"], ["Vampire", "Zombie"], ["Library", "Bookstore"], ["Camping", "Hiking"], ["Soccer", "Basketball"],
+    ["Lion", "Tiger"], ["Wedding", "Birthday party"], ["Cake", "Pie"], ["Castle", "Palace"], ["Ocean", "Lake"],
+    ["Spoon", "Fork"], ["Airplane", "Helicopter"], ["Superman", "Batman"], ["Bee", "Wasp"], ["Ice cream", "Frozen yogurt"],
+    ["Shark", "Dolphin"], ["Hospital", "Pharmacy"], ["Couch", "Bed"], ["Taco", "Burrito"], ["Piano", "Keyboard"],
+    ["Rocket", "Satellite"], ["Farm", "Zoo"], ["Penguin", "Polar bear"], ["Cookie", "Brownie"], ["Halloween", "Christmas"],
+    ["Teacher", "Principal"], ["Movie theater", "Concert"], ["Volcano", "Earthquake"], ["Wizard", "Witch"], ["Sneakers", "Boots"],
+    ["Ketchup", "Mustard"], ["Mermaid", "Fairy"], ["Bicycle", "Skateboard"], ["Chess", "Checkers"], ["Robot", "Alien"],
+    ["Hot dog", "Sandwich"], ["Firefighter", "Police officer"], ["Popcorn", "Chips"], ["Desert", "Jungle"], ["Clown", "Magician"],
+    ["Smartphone", "Laptop"], ["Ghost", "Skeleton"], ["Owl", "Eagle"], ["Sushi", "Ramen"], ["Gym", "Yoga class"],
+    ["Snowman", "Sandcastle"], ["Dinosaur", "Dragon"], ["Backpack", "Suitcase"], ["Mall", "Supermarket"], ["Karaoke", "Dance party"]
+  ]
+}

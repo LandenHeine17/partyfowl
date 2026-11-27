@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.DS_Store
+voices/models/
+voices/cache/
+voices/recorded/
+voices/.venv/
+data/
+.env.local

@@ -1,0 +1,40 @@
+{
+  "name": "party-fowl",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Party Fowl - homemade TV party games. Laptop hosts, phones play.",
+  "scripts": {
+    "dev": "tsx watch --clear-screen=false server/index.ts",
+    "build": "vite build",
+    "start": "NODE_ENV=production tsx server/index.ts",
+    "party": "npm run build && npm start",
+    "party:online": "npm run build && NODE_ENV=production PARTYFOWL_ONLINE=1 tsx --env-file-if-exists=.env.local server/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test games/*/*.test.ts",
+    "bots": "tsx scripts/bots.ts",
+    "voices:render": "tsx server/voice/render.ts",
+    "voices:chatterbox-setup": "uv venv --allow-existing -p 3.12 voices/.venv && uv pip install --python voices/.venv/bin/python chatterbox-tts \"setuptools<81\""
+  },
+  "dependencies": {
+    "@fontsource-variable/nunito": "^5.3.0",
+    "@fontsource/lilita-one": "^5.3.0",
+    "kokoro-js": "^1.2.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sirv": "^3.0.2",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4",
+    "tsx": "^4.23.15"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}
