@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { hostInfo, type HostId, type VoiceConfig } from '../../shared/hosts.ts';
+import { clampExaggeration, hostInfo, type HostId, type VoiceConfig } from '../../shared/hosts.ts';
 import { speakable } from '../../shared/speech.ts';
 import { KokoroEngine, kokoroModelDir, type Priority } from './kokoro.ts';
 
@@ -86,6 +86,7 @@ export class VoiceService {
     const text = speakable(rawText).slice(0, MAX_TEXT);
     if (!text) return Promise.resolve(null);
     const v: VoiceConfig = { ...this.voiceFor(host), ...override };
+    if (v.exaggeration !== undefined) v.exaggeration = clampExaggeration(v.exaggeration); // (also names the cache folder)
     const key = `${host}|${v.engine}|${v.voice}|${v.speed}|${v.exaggeration}|${text}`;
     const existing = this.inflight.get(key);
     if (existing) return existing;

@@ -5,7 +5,9 @@
 //   npm run bots -- 4 hard  4 bots that react faster and aim better (easy | normal | hard)
 //
 // Join from your own phone FIRST so you're the VIP, then start the bots. Ctrl+C removes them.
-// They really play Flock Off and Egg Ball. In the other games they just sit there and let the timers run.
+// They really play Flock Off, Egg Ball, Barnyard Games (all four events), Survey Us, Spin Cycle and Fox in the Coop (crew do
+// tasks, hold the heat stations, report feathers and fix the lights; foxes snatch, sabotage and vent). In the other games they
+// just sit there and let the timers run.
 
 import { io, type Socket } from 'socket.io-client';
 import { MAPS, onFloor, shrinkAt, WORLD_H, WORLD_W, type MapDef } from '../games/flock-off/maps.ts';
@@ -14,6 +16,19 @@ import { HALF_W } from '../games/egg-ball/fields.ts';
 import type { HostView as EggView, PadLive as EggLive, Snap as EggSnap } from '../games/egg-ball/types.ts';
 import type { PadInput } from '../shared/pad.ts';
 import type { Ack, HostPayload, PlayerPayload } from '../shared/protocol.ts';
+import { HOLES } from '../games/barnyard-games/events/golf-holes.ts';
+import { powerFor } from '../games/barnyard-games/events/golf.ts';
+import type { GolfLive } from '../games/barnyard-games/types.ts';
+import spinContent from '../games/spin-cycle/content.json' with { type: 'json' };
+import { canPlace as spinCanPlace, newWheel as spinWheel } from '../games/spin-cycle/rules.ts';
+import type { PlayerView as SpinView } from '../games/spin-cycle/types.ts';
+import type { CoopLive, CoopView, PlayerView as FoxView } from '../games/fox-coop/types.ts';
+import { buildGrid, pathTo, SPACE_COOP } from '../games/fox-coop/map.ts';
+
+const COOP_GRID = buildGrid(SPACE_COOP);
+
+/** Mini golf: where every ball is (from the TV feed). */
+let golfSnap: GolfLive['golf'] | null = null;
 
 const URL = process.env.PARTYFOWL_URL || `http://localhost:${process.env.PORT || 3000}`;
 const COUNT = Math.max(1, Math.min(7, Number(process.argv[2]) || 3));
@@ -37,7 +52,8 @@ watcher.on('state', (p: HostPayload) => {
   view = p.game?.id === 'flock-off' ? (p.game.view as HostView) : null;
   eggView = p.game?.id === 'egg-ball' ? (p.game.view as EggView) : null;
 });
-watcher.on('live', (s: Snap & EggSnap) => {
+watcher.on('live', (s: Snap & EggSnap & Partial<GolfLive>) => {
+  if (s?.golf) golfSnap = s.golf;
   if (!s || !Array.isArray(s.b)) return;
   if (view) snap = s;
   if (eggView) eggSnap = s;
@@ -75,6 +91,7 @@ class Bot {
   private live: PadLive | null = null;
   private eggLive: EggLive | null = null;
   private id: string | null = null;
+  private inCoop = false;
   private shoveUntil = 0;
   private nextThink = 0;
   private wobble = Math.random() * Math.PI * 2;
@@ -82,13 +99,389 @@ class Bot {
   constructor(private name: string) {
     this.socket = io(URL, { auth: { role: 'player' }, transports: ['websocket'] });
     this.socket.on('connect', () => this.join());
-    this.socket.on('state', (p: PlayerPayload) => (this.id = p.me?.id ?? this.id));
-    this.socket.on('live', (d: PadLive & EggLive) => {
-      if (eggView) this.eggLive = d;
+    this.socket.on('state', (p: PlayerPayload) => {
+      this.id = p.me?.id ?? this.id;
+      this.inCoop = p.game?.id === 'fox-coop';
+      if (!this.inCoop) this.coop = null;
+      if (p.game?.id !== 'barnyard-games') this.fishStage = null; // not fishing any more
+      if (p.game?.id === 'barnyard-games') this.barnyard(p.game.view as { screen?: string; busy?: boolean; vip?: boolean; throwId?: number });
+      if (p.game?.id === 'fox-coop') this.foxCoop(p.game.view as FoxView | null);
+      if (p.game?.id === 'spin-cycle') this.spinCycle(p.game.view as SpinView | null);
+      if (p.game?.id === 'survey-us') this.surveyUs(p.game.view as { screen?: string; key?: string; question?: string; choices?: string[] } | null);
+    });
+    this.socket.on('live', (d: PadLive & EggLive & { fishMe?: { tension: number; running: boolean } }) => {
+      if (this.inCoop) this.coop = d as unknown as CoopLive;
+      else if (d?.fishMe) this.fishMe = d.fishMe;
+      else if (eggView) this.eggLive = d;
       else this.live = d;
     });
     this.socket.on('kicked', () => console.log(`${this.name} was kicked`));
     setInterval(() => this.tick(), 50);
+  }
+
+  // ----------------------------------------------------------- Barnyard Games
+
+  private bowlPending = false;
+  private picked = false;
+
+  /** Bowling: wait a moment like a person would, then throw with some skill (and some wobble). */
+  private barnyard(v: { screen?: string; busy?: boolean; vip?: boolean; throwId?: number; state?: string; between?: boolean; aimKey?: number } | null) {
+    if (!v) return void (this.fishStage = null); // joined after the game started: just watching
+    this.fishStage = v.screen === 'fish' ? ((v as { stage?: string }).stage ?? null) : null;
+    if (v.screen === 'fish') return this.fish(v as { stage?: string; closing?: boolean });
+    if (v.screen === 'golf') return this.golf(v);
+    if (v.screen === 'derby') return this.derby(v as { pitch?: { id: number; arriveAt: number } | null; swung?: boolean });
+    if (v.screen === 'intro' && v.vip && !this.picked) {
+      this.picked = true;
+      setTimeout(() => this.socket.emit('action', { type: 'pick', events: 'all' }), 1500);
+    }
+    if (v.screen !== 'bowl' || v.busy || this.bowlPending) return;
+    this.bowlPending = true;
+    const skill = { easy: 0.35, normal: 0.6, hard: 0.85 }[LEVEL];
+    const wobble = (n: number) => (Math.random() - 0.5) * n * (1.4 - skill);
+    setTimeout(
+      () => {
+        this.bowlPending = false;
+        this.socket.emit('action', {
+          type: 'throw',
+          pos: 0.18 + wobble(1.2),
+          aim: wobble(0.08),
+          speed: Math.min(1, Math.max(0, 0.55 + wobble(0.8))),
+          spin: wobble(0.8),
+          motion: false,
+        });
+      },
+      1200 + Math.random() * 2500,
+    );
+  }
+
+  // ----------------------------------------------------------------- Fox in the Coop
+
+  private foxVoted = '';
+  private coopView: CoopView | null = null;
+  private coop: CoopLive | null = null;
+  private coopPath: { key: string; pts: [number, number][]; at: number } | null = null;
+  private coopLast = { x: 0, y: 0, at: 0 };
+  private coopOp = { sig: '', since: 0, wait: 0, sent: false };
+  private coopGoal: { key: string; x: number; y: number; r: number } | null = null;
+  private coopWander = { key: '', until: 0 };
+  private coopWalkAway = 0;
+  private coopUseAt = 0;
+  private coopSabAt = 0;
+  private coopVentAt = 0;
+  private coopReportSkip = new Set<string>();
+  private coopSeen = new Set<string>();
+
+  /** Slow-changing state: how-to (ready up), voting, and the view the walking brain reads. */
+  private foxCoop(v: FoxView | null) {
+    this.coopView = v && v.screen === 'coop' ? v : null;
+    if (!v) return;
+    const act = (a: unknown) => this.socket.emit('action', a);
+    if (v.screen === 'coop-howto' && !v.ready) return void setTimeout(() => act({ type: 'ready' }), 800 + Math.random() * 2500);
+    if (v.screen === 'vote') {
+      if (!v.canVote || v.voted || this.foxVoted === v.key) return;
+      this.foxVoted = v.key;
+      const pick = Math.random() < 0.5 && v.options.length ? v.options[Math.floor(Math.random() * v.options.length)].id : 'skip';
+      setTimeout(() => act({ type: 'vote', target: pick }), 3000 + Math.random() * 6000);
+    }
+  }
+
+  /** Where to head next, as a station or point. Crew and ghosts: crisis, feathers, fuse box, tasks. Foxes: wander. */
+  private coopTarget(v: CoopView, l: CoopLive, now: number): { key: string; x: number; y: number; r: number } | null {
+    const stations = SPACE_COOP.stations;
+    const st = (id: string) => stations.find((s) => s.id === id);
+    const at = (s: { id: string; x: number; y: number }, r = 0.8) => ({ key: s.id, x: s.x, y: s.y, r });
+    if (v.fox && l.alive) {
+      // Wander between rooms; fake tasks now and then.
+      if (this.coopWander.key === '' || now > this.coopWander.until) {
+        const spots = stations.filter((s) => s.kind === 'task' || s.kind === 'button');
+        this.coopWander = { key: spots[Math.floor(Math.random() * spots.length)].id, until: now + 6000 + Math.random() * 8000 };
+      }
+      const s = st(this.coopWander.key);
+      if (this.coopWalkAway > now) {
+        // Just snatched: leave the scene for another room.
+        const far = stations.filter((x) => x.kind === 'task').sort((a, b) => Math.hypot(b.x - l.x, b.y - l.y) - Math.hypot(a.x - l.x, a.y - l.y));
+        return at(far[Math.floor(Math.random() * 3)] ?? far[0]);
+      }
+      return s ? at(s, 1) : null;
+    }
+    if (l.alive) {
+      if (l.ht) {
+        // Both heat stations must be held at once: split up by seat.
+        const mine = st(v.me % 2 === 0 ? 'heat-a' : 'heat-b');
+        const other = st(v.me % 2 === 0 ? 'heat-b' : 'heat-a');
+        const s = l.ht[v.me % 2] && !l.ht[1 - (v.me % 2)] ? other : mine;
+        if (s) return at(s, 0.7);
+      }
+      if (l.f.length) {
+        const f = l.f.filter((x) => !this.coopReportSkip.has(`${v.key}:${x[0]}`)).sort((a, b) => Math.hypot(a[1] - l.x, a[2] - l.y) - Math.hypot(b[1] - l.x, b[2] - l.y))[0];
+        if (f) return { key: `feather-${f[0]}`, x: f[1], y: f[2], r: 1.2 };
+      }
+      if (l.vr < 4 && v.sabotage?.kind === 'lights' && v.me % 2 === 0) {
+        const fuse = st('fuse');
+        if (fuse) return at(fuse, 1);
+      }
+    }
+    const todo = v.tasks.filter((t) => !t.done).map((t) => st(t.station)).filter((s) => !!s);
+    if (!todo.length) return null;
+    todo.sort((a, b) => Math.hypot(a!.x - l.x, a!.y - l.y) - Math.hypot(b!.x - l.x, b!.y - l.y));
+    return at(todo[0]!, 1);
+  }
+
+  private foxTick(now: number) {
+    const v = this.coopView;
+    const l = this.coop;
+    const act = (a: unknown) => this.socket.emit('action', a);
+    this.pad.s = false;
+    if (!v || !l || l.s !== v.key) {
+      this.pad.x = this.pad.y = 0;
+      return this.send();
+    }
+
+    // Something's open: close the cameras, or wait a bit like a person, then finish it.
+    if (l.op) {
+      const sig = JSON.stringify(l.op);
+      if (this.coopOp.sig !== sig) this.coopOp = { sig, since: now, wait: l.op.kind === 'cams' ? 0 : 2000 + Math.random() * 3000, sent: false };
+      this.pad.x = this.pad.y = 0;
+      if (!this.coopOp.sent && now - this.coopOp.since >= this.coopOp.wait) {
+        this.coopOp.sent = true;
+        if (l.op.kind === 'cams') act({ type: 'closeCams' });
+        else if (v.fox) act({ type: 'closeTask' });
+        else if (l.op.kind === 'fuse') act({ type: 'fixLights' });
+        else act({ type: 'task', id: l.op.id });
+      }
+      return this.send();
+    }
+    this.coopOp.sig = '';
+
+    const press = () => {
+      if (now < this.coopUseAt) return;
+      this.coopUseAt = now + 700;
+      this.pad.n++;
+    };
+
+    // In a vent: hop around a bit, then climb out.
+    if (l.v) {
+      this.pad.x = this.pad.y = 0;
+      if (now > this.coopVentAt) {
+        if (l.vl?.length && Math.random() < 0.5) {
+          const t = l.vl[Math.floor(Math.random() * l.vl.length)];
+          this.steer(t.x - l.x, t.y - l.y);
+          this.coopVentAt = now + 600;
+        } else if (Math.random() < 0.5) {
+          press();
+          this.coopVentAt = now + 600;
+        } else this.coopVentAt = now + 800;
+      }
+      return this.send();
+    }
+
+    // Foxes: snatch a lone victim, sabotage now and then, sometimes duck into a vent.
+    if (v.fox && l.alive) {
+      const living = l.o.filter((o) => !o[3]);
+      if (l.k && living.length === 1 && l.k.t >= 0 && l.k.f >= 1 && Math.random() < 0.6) {
+        this.steer(living[0][1] - l.x, living[0][2] - l.y);
+        this.pad.d++;
+        this.coopWalkAway = now + 4000;
+        this.coopGoal = null;
+        return this.send();
+      }
+      if (l.sb && now > this.coopSabAt) {
+        this.coopSabAt = now + 3000 + Math.random() * 4000;
+        if (l.sb.crisis >= 1 && Math.random() < 0.3) act({ type: 'sabotage', kind: Math.random() < 0.5 ? 'lights' : 'overheat' });
+        else if (l.sb.doors >= 1 && Math.random() < 0.25) {
+          const rooms = SPACE_COOP.rooms.filter((r) => r.lockable);
+          act({ type: 'sabotage', kind: 'doors', room: rooms[Math.floor(Math.random() * rooms.length)].id });
+        }
+      }
+      if (l.u.c === 'vent' && l.u.r && Math.random() < 0.02) {
+        press();
+        this.coopVentAt = now + 1500;
+        return this.send();
+      }
+    }
+
+    // Nearby stuff that USE can handle right now.
+    if (l.u.r && now >= this.coopUseAt) {
+      const c = l.u.c;
+      const skipKey = `${v.key}:${l.f.map((f) => f[0]).join(',')}`;
+      if (c === 'report' && !this.coopSeen.has(skipKey)) {
+        this.coopSeen.add(skipKey);
+        if (Math.random() < 0.7) return void (press(), this.send());
+        for (const f of l.f) this.coopReportSkip.add(`${v.key}:${f[0]}`);
+      } else if (c === 'hold' && l.alive) {
+        this.pad.s = true;
+        this.pad.x = this.pad.y = 0;
+        return this.send();
+      } else if (c === 'cams' || c === 'fix') {
+        if (c === 'fix' || (!v.fox && Math.random() < 0.01)) return void (press(), this.send());
+      } else if (c === 'task') {
+        const t = v.tasks.find((x) => !x.done);
+        if (v.fox ? Math.random() < 0.05 : t) return void (press(), this.send());
+      }
+    }
+
+    // Walk: pick a target, path to it, steer to the next corner, re-plan when stuck.
+    const goal = this.coopTarget(v, l, now);
+    if (!goal) {
+      this.pad.x = this.pad.y = 0;
+      return this.send();
+    }
+    const d = Math.hypot(goal.x - l.x, goal.y - l.y);
+    if (d <= goal.r) {
+      // Arrived. The USE cases above do the rest; a fox that has faked enough moves on.
+      this.pad.x = this.pad.y = 0;
+      if (l.ht && !v.fox) this.pad.s = true;
+      else if (v.fox) this.coopWander.until = 0;
+      else if (!goal.key.startsWith('feather') && l.u.c === 'task') press();
+      return this.send();
+    }
+    const moved = Math.hypot(l.x - this.coopLast.x, l.y - this.coopLast.y);
+    if (now - this.coopLast.at > 700) {
+      if (moved < 0.15 && this.coopPath) this.coopPath = null; // stuck
+      this.coopLast = { x: l.x, y: l.y, at: now };
+    }
+    const shut = new Set(l.sh);
+    if (!this.coopPath || this.coopPath.key !== goal.key || now - this.coopPath.at > 1500) {
+      const pts = pathTo(COOP_GRID, shut, l.x, l.y, goal.x, goal.y, !l.alive);
+      this.coopPath = { key: goal.key, pts: pts ?? [], at: now };
+      if (!pts) this.coopWander.until = 0; // can't get there (shut door): pick another
+    }
+    const pts = this.coopPath.pts;
+    while (pts.length > 1 && Math.hypot(pts[0][0] - l.x, pts[0][1] - l.y) < 0.45) pts.shift();
+    const next = pts[0];
+    if (!next) {
+      this.pad.x = this.pad.y = 0;
+      return this.send();
+    }
+    this.steer(next[0] - l.x, next[1] - l.y, 1);
+    this.send();
+  }
+
+  // ----------------------------------------------------------------- Spin Cycle
+
+  private spinDone = new Set<string>();
+
+  /** Answer (right some of the time, by skill), place wedges, flick when it's our spin. */
+  private spinCycle(v: SpinView | null) {
+    if (!v || !('key' in v) || this.spinDone.has(`${v.key}:${v.screen === 'place' ? v.left : ''}`)) return;
+    this.spinDone.add(`${v.key}:${v.screen === 'place' ? v.left : ''}`);
+    const skill = { easy: 0.45, normal: 0.65, hard: 0.85 }[LEVEL];
+    const right = Math.random() < skill;
+    const act = (a: unknown, ms: number) => setTimeout(() => this.socket.emit('action', a), ms);
+    if (v.screen === 'question') {
+      const q = v.question;
+      let answer: unknown;
+      if (q.kind === 'choice') {
+        const c = spinContent.choice.find((x) => x.q === q.q);
+        answer = right && c ? q.options!.indexOf(c.right) : Math.floor(Math.random() * q.options!.length);
+      } else if (q.kind === 'pickAll') {
+        const c = spinContent.pickAll.find((x) => x.q === q.q);
+        answer = right && c ? c.right.map((r) => q.options!.indexOf(r)) : q.options!.map((_, i) => i).filter(() => Math.random() < 0.4);
+        if (!(answer as number[]).length) answer = [0];
+      } else if (q.kind === 'closest') {
+        const c = spinContent.closest.find((x) => x.q === q.q);
+        const a = c?.answer ?? 100;
+        answer = Math.round(a * (1 + (Math.random() - 0.5) * (right ? 0.2 : 1.2)) * 10) / 10;
+      } else {
+        const c = spinContent.order.find((x) => x.q === q.q);
+        answer = right && c ? c.items : [...q.items!].sort(() => Math.random() - 0.5);
+      }
+      act({ type: 'answer', answer }, 2500 + Math.random() * 6000);
+    } else if (v.screen === 'place') {
+      const local = spinWheel().map((s, i) => ({ ...s, owner: v.wheel[i].owner?.id ?? null, level: v.wheel[i].level }));
+      const ok = local.map((_, i) => i).filter((i) => spinCanPlace(local, v.me, i));
+      const own = ok.filter((i) => local[i].owner === v.me);
+      const pick = own.length && Math.random() < 0.5 ? own[Math.floor(Math.random() * own.length)] : ok[Math.floor(Math.random() * ok.length)];
+      if (pick !== undefined) act({ type: 'place', slot: pick }, 700 + Math.random() * 1200);
+    } else if (v.screen === 'spin') act({ type: 'spin', strength: Math.random() }, 1200 + Math.random() * 1500);
+  }
+
+  // ----------------------------------------------------------------- Survey Us
+
+  private surveyDone = new Set<string>();
+  private myRanks = new Map<string, string[]>();
+
+  /** Rank 5 choices at random; predict the group's top 3 mostly from its own favorites. */
+  private surveyUs(v: { screen?: string; key?: string; question?: string; choices?: string[] } | null) {
+    if (!v || (v.screen !== 'survey' && v.screen !== 'predict') || !v.key || !v.choices || this.surveyDone.has(v.key)) return;
+    this.surveyDone.add(v.key);
+    const choices = v.choices;
+    const shuffled = () => [...choices].sort(() => Math.random() - 0.5);
+    setTimeout(
+      () => {
+        if (v.screen === 'survey') {
+          const picks = shuffled().slice(0, 5);
+          this.myRanks.set(v.question ?? '', picks);
+          this.socket.emit('action', { type: 'rank', picks });
+        } else {
+          const mine = this.myRanks.get(v.question ?? '') ?? [];
+          const pool = [...mine.slice(0, 4), ...shuffled()];
+          const picks = [...new Set(Math.random() < 0.6 ? pool : shuffled())].slice(0, 3);
+          this.socket.emit('action', { type: 'predict', picks });
+        }
+      },
+      1500 + Math.random() * 3000,
+    );
+  }
+
+  /** Fishing: cast, hook it (not always in time), reel when it rests, ease off when it pulls. */
+  private fishStage: string | null = null;
+  private fishMe: { tension: number; running: boolean } | null = null;
+  private fishActed = '';
+  private lastReel = 0;
+  private fish(v: { stage?: string; closing?: boolean }) {
+    const key = `${v.stage}:${Date.now() >> 12}`;
+    if (v.stage === 'idle' && !v.closing && this.fishActed !== 'idle') {
+      this.fishActed = 'idle';
+      setTimeout(() => this.socket.emit('action', { type: 'cast', power: 0.3 + Math.random() * 0.7, motion: false }), 1000 + Math.random() * 1500);
+    } else if (v.stage === 'bite' && this.fishActed !== key) {
+      this.fishActed = key;
+      const react = { easy: 1300, normal: 900, hard: 550 }[LEVEL];
+      setTimeout(() => this.socket.emit('action', { type: 'hook' }), 250 + Math.random() * react);
+    } else if (v.stage !== 'idle') this.fishActed = v.stage === 'bite' ? this.fishActed : '';
+  }
+  private fishTick(now: number) {
+    if (this.fishStage !== 'fight' || now - this.lastReel < 100) return;
+    this.lastReel = now;
+    const tight = this.fishMe && (this.fishMe.running || this.fishMe.tension > 0.7);
+    this.socket.emit('input', { reel: tight ? 0.5 : 2 + Math.random() });
+  }
+
+  /** Derby: swing around when the ball arrives (the server's clock is this machine's clock). */
+  private derbyPitch = -1;
+  private derby(v: { pitch?: { id: number; arriveAt: number } | null; swung?: boolean }) {
+    const p = v.pitch;
+    if (!p || v.swung || p.id === this.derbyPitch) return;
+    this.derbyPitch = p.id;
+    const sd = { easy: 200, normal: 130, hard: 70 }[LEVEL];
+    // Roughly normal timing error (sum of uniforms), around perfect (a little after arrival).
+    const error = 45 + (Math.random() + Math.random() + Math.random() - 1.5) * sd * 1.4;
+    setTimeout(
+      () => this.socket.emit('action', { type: 'swing', pitchId: p.id, error: Math.round(Date.now() - p.arriveAt), speed: Math.random(), motion: false }),
+      Math.max(0, p.arriveAt + error - Date.now()),
+    );
+  }
+
+  /** Mini golf: aim at the cup (a bit off), roll it about the right distance (a bit off). */
+  private golfKey = -1;
+  private golf(v: { state?: string; between?: boolean; aimKey?: number }) {
+    if (v.state !== 'still' || v.between || v.aimKey === this.golfKey) return;
+    this.golfKey = v.aimKey ?? 0;
+    const skill = { easy: 0.35, normal: 0.6, hard: 0.85 }[LEVEL];
+    setTimeout(
+      () => {
+        const ball = golfSnap?.balls.find((b) => b.id === this.id);
+        const hole = golfSnap ? HOLES[golfSnap.hole] : null;
+        if (!ball || !hole || ball.s !== 'still') return;
+        const [cx, cy] = hole.cup;
+        const dist = Math.hypot(cx - ball.x, cy - ball.y);
+        const aim = Math.atan2(cy - ball.y, cx - ball.x) + (Math.random() - 0.5) * 0.25 * (1.2 - skill);
+        const power = powerFor(dist + 0.4) * (1 + (Math.random() - 0.5) * 0.5 * (1.2 - skill));
+        this.socket.emit('action', { type: 'putt', aim, power, motion: false });
+      },
+      1200 + Math.random() * 2200,
+    );
   }
 
   private join() {
@@ -111,6 +504,8 @@ class Bot {
 
   private tick() {
     const now = Date.now();
+    if (this.inCoop) return this.foxTick(now);
+    if (this.fishStage) return this.fishTick(now);
     if (eggView) return this.eggTick(now);
     const playing = view && (view.phase === 'play' || view.phase === 'countdown') && snap;
     const me = playing && this.id ? view!.birds.findIndex((b) => b.id === this.id) : -1;

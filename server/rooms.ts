@@ -43,6 +43,8 @@ const MAX_WAITING_PER_IP = 4;
 const WAITING_TIMEOUT_MS = 3 * 60_000;
 /** Game actions a phone may send per second. Each one re-sends views to everyone. */
 const MAX_ACTIONS_PER_SEC = 30;
+const FEEDBACK_MAX = 1000;
+const FEEDBACK_GAP_MS = 10_000;
 
 /** Allows `max` calls per second. */
 function limiter(max: number) {
@@ -102,6 +104,8 @@ export class Room {
   private socketPlayer = new Map<string, string>(); // socket.id -> player id
   private game: RunningGame | null = null;
   private broadcastQueued = false;
+  /** The last game started, so feedback notes say what people had just played. */
+  private lastGame: string | null = null;
   private settings: RoomSettings;
   private speechCounter = 0;
   private remote = new Map<string, string>(); // socket id -> visitor ip, for sockets that came in through the tunnel
@@ -190,6 +194,31 @@ export class Room {
         const pid = this.socketPlayer.get(socket.id);
         if (!pid || this.vipId() !== pid) return reply({ ok: false, error: 'Only the VIP can do that' });
         reply(this.command(cmd));
+      });
+    });
+    // Feedback from the lobby, saved to data/feedback.jsonl with the player's name.
+    let lastFeedback = 0;
+    socket.on('feedback', (req: { text?: unknown } | null, ack?: unknown) => {
+      this.safely(() => {
+        const reply = replier<Ack>(ack);
+        const pid = this.socketPlayer.get(socket.id);
+        const p = pid && this.players.find((x) => x.id === pid);
+        if (!p) return reply({ ok: false, error: 'Join the game first' });
+        const text = String(req?.text ?? '').trim().slice(0, FEEDBACK_MAX);
+        if (!text) return reply({ ok: false, error: 'Type something first!' });
+        if (Date.now() - lastFeedback < FEEDBACK_GAP_MS) return reply({ ok: false, error: 'Slow down a sec!' });
+        lastFeedback = Date.now();
+        const saved = this.store.addFeedback({
+          at: new Date().toISOString(),
+          name: p.name,
+          color: p.color,
+          online: this.remote.has(socket.id),
+          lastGame: this.lastGame,
+          text,
+        });
+        if (!saved) return reply({ ok: false, error: "Couldn't save it, sorry!" });
+        console.log(`[party-fowl] feedback from ${p.name} (see data/feedback.jsonl)`);
+        reply({ ok: true });
       });
     });
     const actionOk = limiter(MAX_ACTIONS_PER_SEC);
@@ -393,6 +422,7 @@ export class Room {
     if (roster.length < def.minPlayers) {
       return { ok: false, error: `${def.name} needs at least ${def.minPlayers} players` };
     }
+    this.lastGame = def.name;
 
     const room = this;
     const settings = { ...this.settings };
@@ -466,7 +496,7 @@ export class Room {
       },
       stream: (hostData, perPlayer) => {
         if (!live()) return;
-        for (const s of room.hosts) s.volatile.emit('live', hostData);
+        if (hostData != null) for (const s of room.hosts) s.volatile.emit('live', hostData);
         if (!perPlayer) return;
         for (const [sid, socket] of room.phoneSockets) {
           const pid = room.socketPlayer.get(sid);
@@ -479,6 +509,7 @@ export class Room {
       settings,
       ai: this.ai,
       aiOn: settings.aiEnabled && this.ai.available,
+      isVip: (id) => room.vipId() === id,
       end: () => live() && room.endGame(),
     };
 

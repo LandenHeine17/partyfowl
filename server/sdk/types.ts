@@ -53,8 +53,12 @@ export interface GameContext {
    * Real-time games only: send a small packet straight to the TV (and optionally one per phone)
    * without the full room state. Receive it with `onLive` in Host.tsx / Player.tsx. Packets may be
    * dropped when a connection is slow, so send whole snapshots, never "what changed".
+   * Pass null as hostData to send to the phones only.
    */
   stream(hostData: unknown, perPlayer?: (playerId: string) => unknown): void;
+
+  /** Is this player the VIP (the one who picks games and options)? */
+  isVip(id: string): boolean;
 
   /** Finish the game and return everyone to the lobby. */
   end(): void;

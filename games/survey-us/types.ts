@@ -1,21 +1,28 @@
 import type { ScoreRow, Who } from '../../shared/protocol.ts';
 import type { EndView } from '../../server/sdk/base.ts';
-export type { ScoreRow, Who };
+import type { Hit } from './rules.ts';
+export type { Hit, ScoreRow, Who };
 
-export type Phase = 'intro' | 'survey' | 'tally' | 'guess' | 'board' | 'scores' | 'end';
+export type Phase = 'intro' | 'survey' | 'predict' | 'board' | 'end';
 
+/** One spot on the group's top-5 board. */
 export interface Slot {
   rank: number;
-  /** Hidden (null) until found or revealed. */
-  label: string | null;
-  count: number | null;
-  finder: Who | null;
+  /** Hidden (null) until the reveal reaches it. */
+  choice: string | null;
+  /** Rank points from everyone's picks. */
+  points: number | null;
+  /** Who predicted it in exactly this spot... */
+  exact: Who[];
+  /** ...and who had it in their top 3 but in another spot. */
+  near: Who[];
 }
 
-export interface FeedItem {
+/** One player's prediction, shown once the board is fully revealed. */
+export interface Prediction {
   who: Who;
-  text: string;
-  hit: number | null; // slot rank, or null for a miss
+  picks: { choice: string; hit: Hit }[];
+  points: number;
 }
 
 export interface HostView {
@@ -23,17 +30,22 @@ export interface HostView {
   qIndex: number; // 1-based
   qTotal: number;
   question: string;
-  slots: Slot[];
-  feed: FeedItem[];
+  choices: string[];
+  /** The board (top 5), during 'board'. */
+  board: Slot[];
+  /** Everyone's predictions, once the #1 spot is revealed. */
+  predictions: Prediction[] | null;
   waitingOn: Who[];
   scores: ScoreRow[];
 }
 
 export type PlayerView =
   | { screen: 'wait'; title: string; subtitle?: string }
-  | { screen: 'survey'; question: string; index: number; total: number; key: string }
-  | { screen: 'guess'; question: string; guesses: { text: string; hit: number | null; points: number }[]; left: number; key: string }
+  /** Rank your own top 5 for survey question `index` of `total`. */
+  | { screen: 'survey'; question: string; choices: string[]; index: number; total: number; key: string }
+  /** Predict the group's top 3. */
+  | { screen: 'predict'; question: string; choices: string[]; key: string }
   | { screen: 'result'; title: string; subtitle: string }
   | EndView;
 
-export type Action = { type: 'answer'; text: string } | { type: 'guess'; text: string };
+export type Action = { type: 'rank'; picks: string[] } | { type: 'predict'; picks: string[] };

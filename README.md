@@ -25,14 +25,26 @@ The TV lobby doubles as the **launcher**: one tile per game. On the laptop, **�
 | 🥊 | **Cluck Off** | 3–8 | Two players answer the same prompt and everyone else votes for the funnier one. |
 | 📖 | **Fake Wiki** | 3–8 | Fill the blank in a weird true fact with a convincing lie, then find the real answer. |
 | 🕵️ | **Who Said That** | 3–8 | "Most likely to..." votes about your friends, plus guessing who wrote each personal answer. |
-| 📋 | **Survey Us** | 3–8 | Answer a quick survey, then guess the group's top answers on a game-show board. |
+| 📋 | **Survey Us** | 3–8 | Rank your top 5 of 10 choices, then predict the group's top 3 on a game-show board. |
+| 🎡 | **Spin Cycle** | 2–8 | Answer trivia (pick one, pick all, closest number, put in order) to win wedges on a giant shared wheel, then flick to spin it. First to 2,500 wins. |
 | 🥚 | **Odd One Out** | 4–8 | Everyone shares a secret word except one player, who doesn't know they're the odd one. Give clues, then vote. |
+| 🦊 | **Fox in the Coop** | 4–8 | A chicken crew on a space coop, with secret foxes. Your phone (held sideways) is your eyes: walk the ship with a joystick, do tasks, and notice who you see where. The TV shows the ship but never the chickens. Foxes snatch, sneak through vents, and sabotage (lights out, overheat, slammed doors). Report feathers or hit the big red button, then vote someone out the hatch. |
 | ⚖️ | **Objection!** | 4–8 | A friend is on trial for an absurd crime. Secret prosecutors and defenders argue, and the jury decides. |
 | 🖍️ | **Scribble Relay** | 4–8 | Write, draw, describe, repeat. Watch the chains fall apart; laughs are points. |
 | 💡 | **Pitch Meeting** | 3–8 | Draw an invention for a silly problem, pitch it, and get your friends to invest fake money. |
 | 👊 | **Phone Brawl** | 3–8 | Four touch minigames: Mash Race, Tug of War, Egg Balance, Quick Peck. |
 | 🥚 | **Egg Ball** | 2–8 | Two teams of chickens and a giant egg for a ball. Dash, kick and score; first to 5, or golden goal after 6 minutes. |
+| 🏅 | **Barnyard Games** | 1–8 | Four sports played with your phone, everyone at once: Bowling, Mini Golf, Fishing and Home Run Derby. Play them all or pick one. |
 | 🪶 | **Flock Off** | 2–8 | A top-down arena brawler. Dash and shove each other off a crumbling floor; last bird standing wins the round, first to 3 takes it. |
+
+**Barnyard Games** works with motion controls (swing your phone) on the HTTPS online address, and with touch controls everywhere else. Each event explains itself on the phone and has a practice swing before it starts:
+
+| Event | Motion | Touch |
+|---|---|---|
+| 🎳 Bowling | Lean to line up, hold your thumb on the screen to grip, swing underarm, lift your thumb to let go | Slide to line up, flick up the lane |
+| ⛳ Mini Golf | Drag to aim, hold the phone upright like a putter and swing gently through | Drag to aim, pull down on the putter and let go |
+| 🎣 Fishing | Flick forward to cast, yank up on a bite, make circles to reel | Swipe up to cast, tap on a bite, draw circles to reel |
+| ⚾ Home Run Derby | Swing the phone like a bat as the ball reaches you (timing beats power) | Tap BAT as the ball reaches you |
 
 Phone Brawl is touch-only on purpose. Phones only allow motion sensors on HTTPS pages, and Party Fowl runs over plain http on your Wi-Fi (only the online address is HTTPS). Shaking does count as tapping where a phone happens to allow it.
 
@@ -42,7 +54,7 @@ Phone Brawl is touch-only on purpose. Phones only allow motion sensors on HTTPS 
 
 ### Practice bots
 
-No friends around? `npm run bots` adds 3 computer players from the laptop (`npm run bots -- 6 hard` for 6 tougher ones; levels are `easy`, `normal`, `hard`). Join from your phone **first** so you're the VIP, then start the bots in a second terminal. They really play Flock Off and Egg Ball, and just let the timers run in the other games. Ctrl+C removes them.
+No friends around? `npm run bots` adds 3 computer players from the laptop (`npm run bots -- 6 hard` for 6 tougher ones; levels are `easy`, `normal`, `hard`). Join from your phone **first** so you're the VIP, then start the bots in a second terminal. They really play Flock Off, Egg Ball, all four Barnyard Games events, Survey Us, Spin Cycle and Fox in the Coop, and just let the timers run in the other games. Ctrl+C removes them.
 
 ### Development
 

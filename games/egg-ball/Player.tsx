@@ -25,7 +25,7 @@ export function EggBallPlayer({ view, me, input, onLive }: PlayerProps<PlayerVie
               <b>DASH:</b> smack the egg, or knock someone off it
             </li>
           </ul>
-          <p className="muted">Watch the TV, not your phone!</p>
+          <p className="muted">Turn your phone sideways. Watch the TV, not your phone!</p>
         </div>
       );
     case 'wait':
@@ -109,6 +109,7 @@ function EggPad({
         input={input}
         status={status}
         theme={`eb ${live.k ? 'reach' : ''}`}
+        landscape="require"
         hold={{ label: 'KICK', hint: 'hold to shoot', fill: live.c }}
         dash={{ label: 'DASH', fill: live.d }}
       />

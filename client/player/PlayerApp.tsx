@@ -1,12 +1,16 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { COLORS, MAX_NAME_LENGTH, type Ack, type Command, type PlayerPayload, type RoomInfo } from '../../shared/protocol.ts';
 import { clientGames } from '../../games/client.ts';
 import { savedName, useConnection } from '../shared/connection.ts';
 import { Chicken, Countdown } from '../shared/ui.tsx';
 import { HOSTS } from '../../shared/hosts.ts';
+import { useWakeLock } from '../shared/wakelock.ts';
 
 export function PlayerApp() {
-  const { payload, connected, notice, join, command, send, leave, input, onLive } = useConnection<PlayerPayload>('player');
+  const { payload, connected, notice, join, command, send, leave, input, onLive, feedback } = useConnection<PlayerPayload>('player');
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  // Keep the screen on once you've joined (motion games can go a while without a touch).
+  useWakeLock(!!payload?.me);
 
   if (!payload) {
     return (
@@ -38,7 +42,9 @@ export function PlayerApp() {
               <p className="muted">You'll be in the next one. Enjoy the show on the TV!</p>
             </div>
           ) : (
-            <views.Player view={game.view} game={game} room={room} me={me} send={send} input={input} onLive={onLive} />
+            <Suspense fallback={<div className="center"><Chicken color={me.color} size={120} className="bob" /></div>}>
+              <views.Player view={game.view} game={game} room={room} me={me} send={send} input={input} onLive={onLive} />
+            </Suspense>
           )
         ) : (
           <PhoneLobby room={room} isVip={me.isVip} command={command} myColor={me.color} />
@@ -47,19 +53,74 @@ export function PlayerApp() {
       {me.isVip && game && !isRealtime(game.view) && <VipBar command={command} />}
       {!game && (
         <footer className="phone-footer">
+          <button className="link" onClick={() => setFeedbackOpen(true)}>
+            💬 Feedback
+          </button>
           <button className="link" onClick={leave}>
             Leave game
           </button>
         </footer>
       )}
+      {feedbackOpen && !game && <FeedbackBox send={feedback} onClose={() => setFeedbackOpen(false)} />}
     </div>
   );
 }
 
+/** A little box for telling the host what you think. Saved with your name on the laptop. */
+function FeedbackBox({ send, onClose }: { send: (text: string) => Promise<Ack>; onClose: () => void }) {
+  const [text, setText] = useState('');
+  const [state, setState] = useState<'idle' | 'sending' | 'thanks'>('idle');
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (state !== 'thanks') return;
+    const t = setTimeout(onClose, 1500);
+    return () => clearTimeout(t);
+  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
+  const submit = async () => {
+    setState('sending');
+    const res = await send(text);
+    if (res.ok) return setState('thanks');
+    setError(res.error);
+    setState('idle');
+  };
+  return (
+    <div className="feedback-backdrop" onClick={(e) => e.target === e.currentTarget && state !== 'sending' && onClose()}>
+      <div className="feedback-box">
+        {state === 'thanks' ? (
+          <h2>Thanks! 🐔</h2>
+        ) : (
+          <>
+            <h2>Tell us what you think!</h2>
+            <textarea
+              autoFocus
+              maxLength={FEEDBACK_MAX}
+              rows={5}
+              value={text}
+              placeholder="What was fun? What was confusing? Ideas?"
+              onChange={(e) => setText(e.target.value)}
+            />
+            {text.length > FEEDBACK_MAX - 150 && <p className="muted small">{FEEDBACK_MAX - text.length} left</p>}
+            {error && <p className="error">{error}</p>}
+            <div className="feedback-buttons">
+              <button className="link" onClick={onClose} disabled={state === 'sending'}>
+                Cancel
+              </button>
+              <button className="btn" onClick={submit} disabled={state === 'sending' || !text.trim()}>
+                {state === 'sending' ? 'Sending...' : 'Send'}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+const FEEDBACK_MAX = 1000;
+
 /** Hide VIP buttons on frantic real-time screens so a mashing thumb can't hit Skip. */
 function isRealtime(view: unknown) {
   const screen = (view as { screen?: string } | null)?.screen;
-  return screen === 'mash' || screen === 'egg' || screen === 'peck' || screen === 'pad';
+  return screen === 'mash' || screen === 'egg' || screen === 'peck' || screen === 'pad' || screen === 'bowl' || screen === 'coop' || screen === 'coop-howto';
 }
 
 function JoinScreen({

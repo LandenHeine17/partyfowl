@@ -65,6 +65,33 @@ export function noise(at: number, dur: number, vol: number, filter: BiquadFilter
 }
 
 /**
+ * A low rolling rumble that builds over `dur` seconds (louder and brighter as it goes), then
+ * stops quickly. For a bowling ball rolling toward the pins.
+ */
+export function rumble(dur: number, vol = 0.07, fromHz = 120, toHz = 380) {
+  if (!ready() || dur <= 0) return;
+  dur = Math.max(dur, 0.3);
+  if (!noiseBuf) noise(0, 0.01, 0.0001, 'lowpass', 100); // makes the shared noise buffer
+  const t = ac!.currentTime;
+  const src = ac!.createBufferSource();
+  const f = ac!.createBiquadFilter();
+  const g = ac!.createGain();
+  src.buffer = noiseBuf;
+  src.loop = true;
+  f.type = 'lowpass';
+  f.Q.value = 2;
+  f.frequency.setValueAtTime(fromHz, t);
+  f.frequency.exponentialRampToValueAtTime(toHz, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol * 0.25, t + 0.15);
+  g.gain.exponentialRampToValueAtTime(vol, t + dur);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.12);
+  src.connect(f).connect(g).connect(ac!.destination);
+  src.start(t, Math.random());
+  src.stop(t + dur + 0.15);
+}
+
+/**
  * Game-show sound effects. Each takes a start offset (seconds) and returns its
  * length, so a host's cue list (e.g. drumroll then cymbal) can be chained.
  */
@@ -193,8 +220,8 @@ export const sfx = {
   },
 };
 
-/** Short phone buzz, where supported (Android). */
-export function haptic(ms = 40) {
+/** Buzz the phone (Android; iPhones ignore it). A number, or a pattern [buzz, pause, buzz...]. */
+export function haptic(ms: number | number[] = 40) {
   try {
     navigator.vibrate?.(ms);
   } catch {

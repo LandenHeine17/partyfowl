@@ -86,6 +86,10 @@ async function main() {
     destroyUpgrade: PROD, // in dev, Vite's hot-reload socket shares this server
     cors: { origin: false },
     maxHttpBufferSize: 250_000, // the biggest real message is a drawing, about 100 KB
+    // Phones drop connections silently (screen dims, Wi-Fi hops). Notice within ~18s, not 45s,
+    // so the phone shows "Reconnecting..." and catches up instead of sitting on an old screen.
+    pingInterval: 10_000,
+    pingTimeout: 8_000,
     allowRequest: (req, cb) => cb(null, sameOrigin(req.headers)),
   });
 

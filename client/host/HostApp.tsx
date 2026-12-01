@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import type { HostPayload } from '../../shared/protocol.ts';
 import { fillVars, hostInfo, HOSTS } from '../../shared/hosts.ts';
 import { clientGames } from '../../games/client.ts';
@@ -179,7 +179,9 @@ export function HostApp() {
             </div>
           </header>
           <main className="host-main">
-            <views.Host view={game.view} game={game} room={room} onLive={onLive} />
+            <Suspense fallback={<div className="host-splash"><Chicken size={160} className="bob" /></div>}>
+              <views.Host view={game.view} game={game} room={room} onLive={onLive} />
+            </Suspense>
           </main>
           <Mascot speech={game.speech} />
         </div>

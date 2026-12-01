@@ -1,42 +1,34 @@
 import type { PlayerProps } from '../client.ts';
-import { EndScreen, TextPrompt, useInputBuzz, WaitScreen } from '../../client/shared/phone.tsx';
+import { EndScreen, RankPicker, useInputBuzz, WaitScreen } from '../../client/shared/phone.tsx';
+import { PREDICT, RANK } from './rules.ts';
 import type { Action, PlayerView } from './types.ts';
 
 export function SurveyUsPlayer({ view, me, send, game }: PlayerProps<PlayerView>) {
   const act = (a: Action) => send(a);
-  useInputBuzz(view.screen === 'survey' ? view.key : view.screen === 'guess' ? `g${view.question}` : view.screen, view.screen === 'survey' || view.screen === 'guess');
+  const asking = view.screen === 'survey' || view.screen === 'predict';
+  useInputBuzz(asking ? view.key : view.screen, asking);
 
   switch (view.screen) {
     case 'wait':
       return <WaitScreen color={me.color} title={view.title} subtitle={view.subtitle} />;
     case 'survey':
       return (
-        <TextPrompt key={view.key} deadline={game.deadline} maxLength={40} placeholder="First thing that comes to mind" submitLabel="Next" onSubmit={(text) => act({ type: 'answer', text })}>
+        <RankPicker key={view.key} choices={view.choices} count={RANK} deadline={game.deadline} onLock={(picks) => act({ type: 'rank', picks })}>
           <p className="muted">
             Survey question {view.index} of {view.total}
           </p>
           <p className="phone-prompt">{view.question}</p>
-        </TextPrompt>
+          <p className="su-howto">Tap your top {RANK} in order</p>
+        </RankPicker>
       );
-    case 'guess':
+    case 'predict':
       return (
-        <div>
-          {view.left > 0 ? (
-            <TextPrompt key={view.key} deadline={game.deadline} maxLength={40} placeholder="What did people say?" submitLabel="Guess" onSubmit={(text) => act({ type: 'guess', text })}>
-              <p className="phone-prompt">{view.question}</p>
-              <p className="muted">{view.left} guess{view.left === 1 ? '' : 'es'} left. What did the group say?</p>
-            </TextPrompt>
-          ) : (
-            <WaitScreen color={me.color} title="Out of guesses!" subtitle="Watch the board..." />
-          )}
-          <ul className="su-myguesses">
-            {view.guesses.map((g) => (
-              <li key={g.text} className={g.hit ? 'hit' : 'miss'}>
-                {g.hit ? `✓ #${g.hit}` : '✗'} {g.text} {g.points ? <b>+{g.points}</b> : null}
-              </li>
-            ))}
-          </ul>
-        </div>
+        <RankPicker key={view.key} choices={view.choices} count={PREDICT} deadline={game.deadline} onLock={(picks) => act({ type: 'predict', picks })}>
+          <p className="phone-prompt">{view.question}</p>
+          <p className="su-howto">
+            What did the <b>GROUP</b> rank #1, #2 and #3?
+          </p>
+        </RankPicker>
       );
     case 'result':
       return (

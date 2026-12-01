@@ -2,7 +2,7 @@
 // Endpoints that change voices or recordings only accept requests from the laptop itself.
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { HOSTS, type HostId, type VoiceConfig, type VoiceEngine } from '../shared/hosts.ts';
+import { clampExaggeration, HOSTS, type HostId, type VoiceConfig, type VoiceEngine } from '../shared/hosts.ts';
 import { speakable } from '../shared/speech.ts';
 import type { GameDefinition } from './sdk/types.ts';
 import type { Store } from './store.ts';
@@ -97,7 +97,7 @@ export function apiHandler(opts: {
             engine: v.engine,
             voice: String(v.voice),
             speed: Math.min(1.6, Math.max(0.6, Number(v.speed) || 1)),
-            ...(v.exaggeration !== undefined ? { exaggeration: Math.min(2, Math.max(0, Number(v.exaggeration))) } : {}),
+            ...(v.exaggeration !== undefined ? { exaggeration: clampExaggeration(Number(v.exaggeration)) } : {}),
           });
         } else if (req.method === 'DELETE') store.resetVoice(host);
         opts.onVoicesChanged(host);

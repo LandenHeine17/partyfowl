@@ -171,3 +171,58 @@ export function ChoiceList({
     </div>
   );
 }
+
+/**
+ * Big buttons to put things in order. Tapping one gives it the next rank; tapping a ranked one takes it out (the
+ * ones after it move up). Lock in once exactly `count` are ranked.
+ */
+export function RankPicker({
+  choices,
+  count,
+  deadline,
+  onLock,
+  children,
+}: {
+  choices: string[];
+  count: number;
+  deadline: number | null;
+  onLock: (picks: string[]) => void;
+  children?: ReactNode;
+}) {
+  const [picks, setPicks] = useState<string[]>([]);
+  const [sent, setSent] = useState(false);
+  const full = picks.length === count;
+  const lock = () => {
+    if (!full || sent) return;
+    setSent(true);
+    haptic(40);
+    onLock(picks);
+  };
+  // Time nearly up with a full ranking that wasn't locked in: send it anyway.
+  useBeforeDeadline(deadline, lock);
+  const tap = (c: string) => {
+    if (sent) return;
+    haptic(20);
+    setPicks((p) => (p.includes(c) ? p.filter((x) => x !== c) : p.length < count ? [...p, c] : p));
+  };
+  return (
+    <div className="su-pick">
+      <AnswerTimer deadline={deadline} />
+      {children}
+      <div className="su-choices">
+        {choices.map((c) => {
+          const rank = picks.indexOf(c) + 1;
+          return (
+            <button key={c} className={`su-choice ${rank ? 'picked' : ''} ${full && !rank ? 'dim' : ''}`} onClick={() => tap(c)} disabled={sent}>
+              {rank > 0 && <span className="su-badge">{rank}</span>}
+              {c}
+            </button>
+          );
+        })}
+      </div>
+      <button className="btn big" disabled={!full || sent} onClick={lock}>
+        {sent ? 'Locked in!' : full ? 'Lock in' : `Pick ${count - picks.length} more`}
+      </button>
+    </div>
+  );
+}

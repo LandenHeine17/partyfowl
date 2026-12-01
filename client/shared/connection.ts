@@ -69,6 +69,7 @@ export function useConnection<P extends { now: number }>(role: 'host' | 'player'
     socket.on('left', forget('You left the game.'));
     socket.on('refused', (msg: string) => {
       setNotice(String(msg));
+      setPayload(null); // show the notice, not a frozen old screen
       socket.io.opts.reconnection = false; // asking again won't change the answer
     });
     return () => {
@@ -108,6 +109,17 @@ export function useConnection<P extends { now: number }>(role: 'host' | 'player'
     [],
   );
 
+  /** Lobby feedback, saved on the laptop in data/feedback.jsonl. */
+  const feedback = useCallback(
+    (text: string) =>
+      new Promise<Ack>((resolve) => {
+        socketRef.current?.timeout(5000).emit('feedback', { text }, (err: unknown, res: Ack) =>
+          resolve(err ? { ok: false, error: 'No answer from server. Try again!' } : res),
+        );
+      }),
+    [],
+  );
+
   const send = useCallback((action: unknown) => socketRef.current?.emit('action', action), []);
   const leave = useCallback(() => socketRef.current?.emit('leave'), []);
   /** Real-time games: send controller state (does not trigger a state push). */
@@ -118,5 +130,5 @@ export function useConnection<P extends { now: number }>(role: 'host' | 'player'
     return () => void liveListeners.current.delete(fn);
   }, []);
 
-  return { payload, connected, notice, join, command, send, leave, input, onLive };
+  return { payload, connected, notice, join, command, send, leave, input, onLive, feedback };
 }

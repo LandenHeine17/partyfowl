@@ -11,7 +11,7 @@
     "party": "npm run build && npm start",
     "party:online": "npm run build && NODE_ENV=production PARTYFOWL_ONLINE=1 tsx --env-file-if-exists=.env.local server/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test games/*/*.test.ts",
+    "test": "tsx --test games/*/*.test.ts games/*/events/*.test.ts shared/*.test.ts",
     "bots": "tsx scripts/bots.ts",
     "voices:render": "tsx server/voice/render.ts",
     "voices:chatterbox-setup": "uv venv --allow-existing -p 3.12 voices/.venv && uv pip install --python voices/.venv/bin/python chatterbox-tts \"setuptools<81\""

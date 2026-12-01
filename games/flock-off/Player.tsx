@@ -27,7 +27,7 @@ export function FlockOffPlayer({ view, me, input, onLive }: PlayerProps<PlayerVi
               <b>SHOVE:</b> tap to push, hold to charge
             </li>
           </ul>
-          <p className="muted">Turn your phone sideways if you like. Watch the TV, not your phone!</p>
+          <p className="muted">Turn your phone sideways. Watch the TV, not your phone!</p>
         </div>
       );
     case 'pad':
@@ -94,6 +94,7 @@ function FlockPad({ go, color, name, input, onLive }: { go: boolean; color: stri
       input={input}
       status={status}
       theme={ghost ? 'ghost' : undefined}
+      landscape="require"
       hold={ghost ? { label: 'BOO!', fill: live.d } : { label: 'SHOVE', hint: 'hold to charge', fill: live.c }}
       dash={{ label: ghost ? 'BOO!' : 'DASH', fill: live.d }}
     />

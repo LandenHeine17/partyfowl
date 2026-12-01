@@ -1,13 +1,24 @@
 // Persists settings and per-host voice choices to data/settings.json.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_HOST, HOSTS, hostInfo, type HostId, type VoiceConfig } from '../shared/hosts.ts';
+import { clampExaggeration, DEFAULT_HOST, HOSTS, hostInfo, type HostId, type VoiceConfig } from '../shared/hosts.ts';
 import type { RoomSettings } from '../shared/protocol.ts';
 
 interface Saved {
   settings: Partial<RoomSettings>;
   voices: Partial<Record<HostId, VoiceConfig>>;
+}
+
+export interface FeedbackEntry {
+  at: string;
+  name: string;
+  color: string;
+  /** Sent from the internet address rather than the home Wi-Fi. */
+  online: boolean;
+  /** The last game started before this note, for context. */
+  lastGame: string | null;
+  text: string;
 }
 
 export const DEFAULT_SETTINGS: RoomSettings = {
@@ -45,7 +56,9 @@ export class Store {
   }
 
   voice(host: HostId): VoiceConfig {
-    return { ...hostInfo(host).voice, ...this.data.voices[host] };
+    const v: VoiceConfig = { ...hostInfo(host).voice, ...this.data.voices[host] };
+    if (v.exaggeration !== undefined) v.exaggeration = clampExaggeration(v.exaggeration); // older saves went up to 1.5
+    return v;
   }
 
   allVoices(): Record<HostId, VoiceConfig> {
@@ -60,6 +73,19 @@ export class Store {
   resetVoice(host: HostId) {
     delete this.data.voices[host];
     this.flush();
+  }
+
+  /** Player feedback: one JSON line per note in data/feedback.jsonl (a crash can't lose earlier ones). */
+  addFeedback(entry: FeedbackEntry) {
+    try {
+      const file = path.join(path.dirname(this.file), 'feedback.jsonl');
+      mkdirSync(path.dirname(file), { recursive: true });
+      appendFileSync(file, JSON.stringify(entry) + '\n');
+      return true;
+    } catch (err) {
+      console.error('[store] could not save feedback:', (err as Error).message);
+      return false;
+    }
   }
 
   private flush() {

@@ -2,6 +2,7 @@ import type { HostProps } from '../client.ts';
 import { Podium } from '../../client/shared/scoreboard.tsx';
 import { Intro, StageBanner } from '../../client/shared/stage.tsx';
 import { Chicken } from '../../client/shared/ui.tsx';
+import { EXACT_BONUS, IN_TOP, PREDICT, RANK } from './rules.ts';
 import type { HostView } from './types.ts';
 
 export function SurveyUsHost({ view, game }: HostProps<HostView>) {
@@ -12,49 +13,93 @@ export function SurveyUsHost({ view, game }: HostProps<HostView>) {
           title={['SURVEY', 'US']}
           accent="#ff9f1c"
           rules={[
-            <>Answer 3 quick survey questions on your phone. First thing that pops into your head!</>,
-            <>We put the group's <em>top 5 answers</em> on a hidden board.</>,
-            <>Guess what everyone said. 3 guesses per board. Points for every person who gave that answer!</>,
+            <>
+              On your phone, <em>rank your top {RANK}</em> of 10 choices for 3 survey questions.
+            </>,
+            <>
+              Then predict the <em>group's top {PREDICT}</em>, in order. Everyone's rankings make the board.
+            </>,
+            <>
+              +{IN_TOP} for each pick that made the top {PREDICT}, +{IN_TOP + EXACT_BONUS} if it's in the exact spot.
+            </>,
           ]}
         />
       );
     case 'survey':
-      return <StageBanner kicker="The survey" title="Answer the survey on your phone!" sub="3 quick questions" deadline={game.deadline} waitingOn={view.waitingOn} />;
-    case 'tally':
-      return <StageBanner kicker="The survey says..." title={<span className="pulse">Counting your answers...</span>} />;
-    case 'guess':
+      return (
+        <StageBanner
+          kicker="The survey"
+          title={`Rank your top ${RANK} on your phone!`}
+          sub="3 quick questions. Go with your gut."
+          deadline={game.deadline}
+          waitingOn={view.waitingOn}
+        />
+      );
+    case 'predict':
+      return (
+        <StageBanner
+          kicker={`Question ${view.qIndex} of ${view.qTotal}`}
+          title={view.question}
+          big
+          sub={`What did the group rank #1, #2 and #3? Predict on your phone!`}
+          deadline={game.deadline}
+          waitingOn={view.waitingOn}
+        >
+          <ul className="su-options">
+            {view.choices.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        </StageBanner>
+      );
     case 'board':
-    case 'scores':
       return (
         <div className="stage">
           <p className="kicker">
             Question {view.qIndex} of {view.qTotal}
           </p>
           <h1 className="prompt su-question">{view.question}</h1>
-          <div className="su-layout">
+          <div className="su-result">
             <ol className="su-board">
-              {view.slots.map((s) => (
-                <li key={s.rank} className={s.label && s.label !== '—' ? 'open' : s.label === '—' ? 'empty' : ''}>
+              {view.board.map((s) => (
+                <li key={s.rank} className={s.choice ? 'open' : ''}>
                   <span className="su-rank">{s.rank}</span>
-                  <span className="su-label">{s.label ?? ''}</span>
-                  {s.count !== null && <span className="su-count">{s.count}</span>}
-                  {s.finder && s.label && <Chicken color={s.finder.color} size={34} className="pop-in" />}
+                  <span className="su-label">{s.choice ?? ''}</span>
+                  {s.choice && (
+                    <span className="su-callers">
+                      {s.exact.map((w) => (
+                        <Chicken key={w.id} color={w.color} size={34} className="pop-in" />
+                      ))}
+                      {s.near.map((w) => (
+                        <Chicken key={w.id} color={w.color} size={26} className="pop-in near" />
+                      ))}
+                    </span>
+                  )}
+                  {s.points !== null && <span className="su-count">{s.points}</span>}
                 </li>
               ))}
             </ol>
-            {view.phase === 'guess' && (
-              <div className="su-feed">
-                {view.feed.map((f, i) => (
-                  <div key={`${f.who.id}-${f.text}-${i}`} className={`su-guess pop-in ${f.hit ? 'hit' : 'miss'}`}>
-                    <Chicken color={f.who.color} size={26} />
-                    <span>{f.text}</span>
-                    <b>{f.hit ? `#${f.hit}` : '✗'}</b>
+            {view.predictions && (
+              <div className="su-preds">
+                {view.predictions.map((p, n) => (
+                  <div key={p.who.id} className="su-pred pop-in" style={{ animationDelay: `${n * 90}ms` }}>
+                    <div className="su-pred-head">
+                      <Chicken color={p.who.color} size={28} />
+                      <span className="su-pred-name">{p.who.name}</span>
+                      <b>+{p.points}</b>
+                    </div>
+                    <ol className="su-pred-picks">
+                      {p.picks.map((x) => (
+                        <li key={x.choice} className={`su-pred-pick ${x.hit}`}>
+                          {x.choice} {x.hit === 'exact' ? '✓✓' : x.hit === 'in' ? '✓' : '✗'}
+                        </li>
+                      ))}
+                    </ol>
                   </div>
                 ))}
               </div>
             )}
           </div>
-          
         </div>
       );
     case 'end':

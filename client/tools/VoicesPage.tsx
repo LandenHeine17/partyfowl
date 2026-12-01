@@ -1,7 +1,7 @@
 // /voices: audition voices for each host personality and save the favorites.
 
 import { useEffect, useRef, useState } from 'react';
-import type { HostInfo, VoiceConfig, VoiceEngine } from '../../shared/hosts.ts';
+import { MAX_EXAGGERATION, type HostInfo, type VoiceConfig, type VoiceEngine } from '../../shared/hosts.ts';
 import { speakable } from '../../shared/speech.ts';
 import { buildChain } from '../shared/narrator.ts';
 import { audioContext, unlockAudio } from '../shared/sound.ts';
@@ -238,7 +238,7 @@ function HostCard({ host, info, customLine, onSaved }: { host: HostRow; info: Vo
             <input
               type="range"
               min={0.25}
-              max={1.5}
+              max={MAX_EXAGGERATION}
               step={0.05}
               value={v.exaggeration ?? 0.5}
               onChange={(e) => setV({ ...v, exaggeration: Number(e.target.value) })}

@@ -32,8 +32,19 @@ export interface VoiceConfig {
   voice: string;
   /** Speaking speed (1 = normal). */
   speed: number;
-  /** Chatterbox only: 0.25 calm … 1.5 unhinged. */
+  /** Chatterbox only: 0.25 calm … 1 dramatic (capped: see MAX_EXAGGERATION). */
   exaggeration?: number;
+}
+
+/**
+ * Chatterbox gets unstable above this: words it hasn't seen, like player names, can come out as
+ * gibberish (and that clip then sits in the voice cache).
+ */
+export const MAX_EXAGGERATION = 1;
+
+export function clampExaggeration(x: number | undefined): number | undefined {
+  if (x === undefined) return undefined;
+  return Math.min(MAX_EXAGGERATION, Math.max(0, Number.isFinite(x) ? x : 0.5));
 }
 
 /** TV-side "microphone" processing for the voice. */
